@@ -37,6 +37,7 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
         // مسارات تطبيق العميل (Customer App)
         Route::prefix('customer')->group(function () {
+            Route::post('/promo-codes/validate', [CustomerOrderController::class, 'validatePromoCode']);
             Route::get('/addresses', [StoreController::class, 'addresses']);
             Route::post('/addresses', [StoreController::class, 'storeAddress']);
             Route::get('/orders', [CustomerOrderController::class, 'index']);

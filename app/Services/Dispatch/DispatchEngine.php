@@ -57,16 +57,31 @@ class DispatchEngine
             }
 
             // تثبيت سعر التوصيل وحساب الإجمالي النهائي المطلوب كاش من العميل
+            // if ($deliveryFee !== null) {
+            //     $fee = round($deliveryFee, 2);
+            //     $grandTotal = round((float) $lockedOrder->items_total_amount + $fee, 2);
+
+            //     $lockedOrder->update([
+            //         'shared_delivery_fee' => $fee,
+            //         'total_cash_to_collect' => $grandTotal,
+            //     ]);
+            // }
+// تثبيت سعر التوصيل وتطبيق أي كود خصم مرتبط بأجرة التوصيل
             if ($deliveryFee !== null) {
                 $fee = round($deliveryFee, 2);
-                $grandTotal = round((float) $lockedOrder->items_total_amount + $fee, 2);
+                $discount = app(\App\Services\Promo\PromoCodeService::class)
+                    ->applyDeliveryDiscountOnDispatch($lockedOrder, $fee);
+
+                $grandTotal = max(0.0, round((float) $lockedOrder->items_total_amount + $fee - $discount, 2));
 
                 $lockedOrder->update([
                     'shared_delivery_fee' => $fee,
+                    'discount_amount' => $discount,
                     'total_cash_to_collect' => $grandTotal,
+                    'is_scheduled_released' => true,
                 ]);
             }
-
+            
             $lockedOrder->assignments()
                 ->where('status', AssignmentStatus::OFFERED->value)
                 ->update([

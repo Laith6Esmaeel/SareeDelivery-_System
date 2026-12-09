@@ -17,7 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
 use Throwable;
-
+use Illuminate\Support\Facades\Artisan;
 class LiveDispatchRoom extends Page
 {
     protected static string | BackedEnum | null $navigationIcon = 'heroicon-o-map-pin';
@@ -313,13 +313,74 @@ public function getRankedCaptainsForSelectedOrderProperty(): array
             ->values()
             ->all();
     }
+    // protected function getViewData(): array
+    // {
+    //     $settings = DispatchSetting::current();
+
+    //     $pendingOrders = Order::with(['subOrders.store', 'address', 'customer'])
+    //         ->where('status', OrderStatus::PENDING_DISPATCH->value)
+    //         ->latest()
+    //         ->get();
+
+    //     $activeOrders = Order::with(['subOrders.store', 'address', 'customer', 'captain.user'])
+    //         ->whereIn('status', [
+    //             OrderStatus::ASSIGNED->value,
+    //             OrderStatus::HEADING_TO_STORE->value,
+    //             OrderStatus::ARRIVED_AT_STORE->value,
+    //             OrderStatus::ON_THE_WAY->value,
+    //         ])
+    //         ->latest()
+    //         ->get();
+
+    //     $captains = Captain::with('user')->get();
+    //     $stores = Store::where('is_open', true)->get();
+
+    //     return [
+    //         'dispatchMode' => $settings->dispatch_mode,
+    //         'pendingOrders' => $pendingOrders,
+    //         'activeOrders' => $activeOrders,
+    //         'captains' => $captains,
+    //         'stores' => $stores,
+    //         'mapPayload' => [
+    //             'captains' => $captains->map(fn (Captain $c) => [
+    //                 'id' => $c->id,
+    //                 'name' => $c->user->name,
+    //                 'plate' => $c->vehicle_plate,
+    //                 'is_online' => $c->is_online,
+    //                 'status' => $c->status->value,
+    //                 'status_label' => $c->status->label(),
+    //                 'custody' => number_format((float) $c->current_cash_custody, 0),
+    //                 'limit' => number_format((float) $c->max_cash_limit, 0),
+    //                 'lat' => $c->current_lat,
+    //                 'lng' => $c->current_lng,
+    //             ])->values(),
+    //             'stores' => $stores->map(fn (Store $s) => [
+    //                 'id' => $s->id,
+    //                 'name' => $s->name,
+    //                 'lat' => $s->latitude,
+    //                 'lng' => $s->longitude,
+    //             ])->values(),
+    //         ],
+    //     ];
+    // }
     protected function getViewData(): array
     {
+        // إطلاق أي طلب مجدول حان وقته (قبل الموعد بـ 30 دقيقة) تلقائياً
+        Artisan::call('saree:release-scheduled-orders');
+
         $settings = DispatchSetting::current();
 
-        $pendingOrders = Order::with(['subOrders.store', 'address', 'customer'])
+        $pendingOrders = Order::with(['subOrders.store', 'address', 'customer', 'promoCode'])
             ->where('status', OrderStatus::PENDING_DISPATCH->value)
+            ->where('is_scheduled_released', true)
             ->latest()
+            ->get();
+
+        $upcomingScheduledOrders = Order::with(['subOrders.store', 'address', 'customer'])
+            ->where('status', OrderStatus::PENDING_DISPATCH->value)
+            ->where('is_scheduled_released', false)
+            ->whereNotNull('scheduled_for')
+            ->orderBy('scheduled_for', 'asc')
             ->get();
 
         $activeOrders = Order::with(['subOrders.store', 'address', 'customer', 'captain.user'])
@@ -338,6 +399,7 @@ public function getRankedCaptainsForSelectedOrderProperty(): array
         return [
             'dispatchMode' => $settings->dispatch_mode,
             'pendingOrders' => $pendingOrders,
+            'upcomingScheduledOrders' => $upcomingScheduledOrders,
             'activeOrders' => $activeOrders,
             'captains' => $captains,
             'stores' => $stores,
